@@ -1,0 +1,213 @@
+@model DeepAngio.Models.ViewModels.StudyListViewModel
+
+@{
+    ViewData["Title"] = "All Studies";
+}
+
+<div class="container mt-4">
+    <!-- Header -->
+    <div class="row mb-4">
+        <div class="col-md-8">
+            <h2>
+                <i class="fas fa-list me-2"></i>
+                All Studies
+            </h2>
+        </div>
+        <div class="col-md-4 text-end">
+            <a href="@Url.Action("Upload")" class="btn btn-primary">
+                <i class="fas fa-plus me-1"></i>
+                New Study
+            </a>
+        </div>
+    </div>
+
+    <!-- Statistics -->
+    <div class="row mb-4">
+        <div class="col-md-3">
+            <div class="card bg-primary text-white">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between">
+                        <div>
+                            <h4 class="mb-0">@Model.TotalStudies</h4>
+                            <small>Total Studies</small>
+                        </div>
+                        <div class="align-self-center">
+                            <i class="fas fa-folder fa-2x"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card bg-success text-white">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between">
+                        <div>
+                            <h4 class="mb-0">@Model.CompletedStudies</h4>
+                            <small>Completed</small>
+                        </div>
+                        <div class="align-self-center">
+                            <i class="fas fa-check-circle fa-2x"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card bg-warning text-white">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between">
+                        <div>
+                            <h4 class="mb-0">@Model.ProcessingStudies</h4>
+                            <small>Processing</small>
+                        </div>
+                        <div class="align-self-center">
+                            <i class="fas fa-spinner fa-2x"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card bg-danger text-white">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between">
+                        <div>
+                            <h4 class="mb-0">@Model.FailedStudies</h4>
+                            <small>Failed</small>
+                        </div>
+                        <div class="align-self-center">
+                            <i class="fas fa-exclamation-triangle fa-2x"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Studies Table -->
+    @if (Model.Studies.Any())
+    {
+        <div class="card shadow">
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead class="table-dark">
+                            <tr>
+                                <th>Study ID</th>
+                                <th>Patient ID</th>
+                                <th>Study Date</th>
+                                <th>Status</th>
+                                <th>Created</th>
+                                <th>Processing Time</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var study in Model.Studies)
+                            {
+                                <tr>
+                                    <td>
+                                        <code>@study.Id[..8]...</code>
+                                    </td>
+                                    <td>@study.PatientId</td>
+                                    <td>@study.StudyDate.ToString("yyyy-MM-dd")</td>
+                                    <td>
+                                        <span class="badge @GetStatusBadgeClass(study.Status)">
+                                            @study.Status
+                                        </span>
+                                    </td>
+                                    <td>@study.CreatedAt.ToString("yyyy-MM-dd HH:mm")</td>
+                                    <td>
+                                        @if (study.ProcessingTimeSeconds.HasValue)
+                                        {
+                                            <span>@study.ProcessingTimeSeconds.Value.ToString("F1")s</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="text-muted">-</span>
+                                        }
+                                    </td>
+                                    <td>
+                                        <div class="btn-group btn-group-sm" role="group">
+                                            <a href="@Url.Action("Results", new { id = study.Id })" 
+                                               class="btn btn-outline-primary" title="View Results">
+                                                <i class="fas fa-eye"></i>
+                                            </a>
+                                            @if (study.Report != null && !string.IsNullOrEmpty(study.Report.PdfPath))
+                                            {
+                                                <a href="@Url.Action("DownloadReport", new { id = study.Id })" 
+                                                   class="btn btn-outline-success" title="Download Report">
+                                                    <i class="fas fa-download"></i>
+                                                </a>
+                                            }
+                                            <button type="button" class="btn btn-outline-danger" 
+                                                    onclick="deleteStudy('@study.Id')" title="Delete Study">
+                                                <i class="fas fa-trash"></i>
+                                            </button>
+                                        </div>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    }
+    else
+    {
+        <div class="text-center py-5">
+            <i class="fas fa-folder-open fa-4x text-muted mb-3"></i>
+            <h4 class="text-muted">No studies found</h4>
+            <p class="text-muted">Upload your first DICOM study to get started.</p>
+            <a href="@Url.Action("Upload")" class="btn btn-primary">
+                <i class="fas fa-plus me-1"></i>
+                Upload Study
+            </a>
+        </div>
+    }
+</div>
+
+@section Scripts {
+    <script>
+        function deleteStudy(studyId) {
+            if (confirm('Are you sure you want to delete this study? This action cannot be undone.')) {
+                fetch('@Url.Action("DeleteStudy")', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'RequestVerificationToken': document.querySelector('input[name="__RequestVerificationToken"]')?.value
+                    },
+                    body: JSON.stringify({ id: studyId })
+                })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        location.reload();
+                    } else {
+                        alert('Error deleting study: ' + data.message);
+                    }
+                })
+                .catch(error => {
+                    console.error('Error:', error);
+                    alert('An error occurred while deleting the study.');
+                });
+            }
+        }
+    </script>
+}
+
+@functions {
+    private string GetStatusBadgeClass(DeepAngio.Models.StudyStatus status)
+    {
+        return status switch
+        {
+            DeepAngio.Models.StudyStatus.Uploaded => "bg-info",
+            DeepAngio.Models.StudyStatus.Processing => "bg-warning",
+            DeepAngio.Models.StudyStatus.Completed => "bg-success",
+            DeepAngio.Models.StudyStatus.Failed => "bg-danger",
+            _ => "bg-secondary"
+        };
+    }
+}

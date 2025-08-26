@@ -1,0 +1,477 @@
+@model DeepAngio.Models.ViewModels.StudyResultViewModel
+
+@{
+    ViewData["Title"] = "Study Results";
+}
+
+<div class="container mt-4">
+    <!-- Study Header -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card shadow">
+                <div class="card-header bg-primary text-white">
+                    <div class="row align-items-center">
+                        <div class="col">
+                            <h3 class="mb-0">
+                                <i class="fas fa-heartbeat me-2"></i>
+                                Study Results: @Model.Study.Id
+                            </h3>
+                        </div>
+                        <div class="col-auto">
+                            <span class="badge @GetStatusBadgeClass(Model.Study.Status) fs-6">
+                                @Model.Study.Status
+                            </span>
+                        </div>
+                    </div>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-3">
+                            <strong>Patient ID:</strong><br>
+                            <span class="text-muted">@Model.Study.PatientId</span>
+                        </div>
+                        <div class="col-md-3">
+                            <strong>Study Date:</strong><br>
+                            <span class="text-muted">@Model.Study.StudyDate.ToString("yyyy-MM-dd")</span>
+                        </div>
+                        <div class="col-md-3">
+                            <strong>Created:</strong><br>
+                            <span class="text-muted">@Model.Study.CreatedAt.ToString("yyyy-MM-dd HH:mm")</span>
+                        </div>
+                        <div class="col-md-3">
+                            @if (Model.Study.ProcessingTimeSeconds.HasValue)
+                            {
+                                <strong>Processing Time:</strong><br>
+                                <span class="text-muted">@Model.Study.ProcessingTimeSeconds.Value.ToString("F1")s</span>
+                            }
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    @if (Model.IsProcessing)
+    {
+        <!-- Processing Status -->
+        <div class="row mb-4">
+            <div class="col-12">
+                <div class="card border-info">
+                    <div class="card-body text-center">
+                        <div class="spinner-border text-primary mb-3" role="status">
+                            <span class="visually-hidden">Loading...</span>
+                        </div>
+                        <h5>Processing Study...</h5>
+                        <p class="text-muted">
+                            AI is analyzing your DICOM images. This may take a few minutes.
+                        </p>
+                        <div class="progress">
+                            <div class="progress-bar progress-bar-striped progress-bar-animated" 
+                                 role="progressbar" style="width: 100%"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+    else if (!string.IsNullOrEmpty(Model.ErrorMessage))
+    {
+        <!-- Error Message -->
+        <div class="row mb-4">
+            <div class="col-12">
+                <div class="alert alert-danger" role="alert">
+                    <h5 class="alert-heading">
+                        <i class="fas fa-exclamation-triangle me-2"></i>
+                        Processing Error
+                    </h5>
+                    <p>@Model.ErrorMessage</p>
+                    <hr>
+                    <p class="mb-0">
+                        <a href="@Url.Action("Upload")" class="btn btn-outline-danger">
+                            <i class="fas fa-redo me-1"></i>
+                            Try Again
+                        </a>
+                    </p>
+                </div>
+            </div>
+        </div>
+    }
+    else if (Model.Report != null)
+    {
+        <!-- Results -->
+        <div class="row">
+            <!-- Executive Summary -->
+            <div class="col-12 mb-4">
+                <div class="card shadow">
+                    <div class="card-header bg-success text-white">
+                        <h5 class="mb-0">
+                            <i class="fas fa-clipboard-check me-2"></i>
+                            Executive Summary
+                        </h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="row">
+                            <div class="col-md-8">
+                                <h6>Overall Assessment:</h6>
+                                <p class="lead">@Model.Report.OverallAssessment</p>
+                                
+                                <div class="row">
+                                    <div class="col-md-6">
+                                        <strong>Severity Level:</strong>
+                                        <span class="badge @GetSeverityBadgeClass(Model.Report.OverallSeverity) ms-2">
+                                            @Model.Report.OverallSeverity
+                                        </span>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <strong>AI Confidence:</strong>
+                                        <span class="ms-2">@Model.Report.AiConfidence.ToString("P1")</span>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-4 text-end">
+                                @if (!string.IsNullOrEmpty(Model.Report.PdfPath))
+                                {
+                                    <a href="@Url.Action("DownloadReport", new { id = Model.Study.Id })" 
+                                       class="btn btn-primary btn-lg">
+                                        <i class="fas fa-download me-2"></i>
+                                        Download Report
+                                    </a>
+                                }
+                                
+                                @if (Model.Report.RequiresManualReview)
+                                {
+                                    <div class="alert alert-warning mt-2 mb-0" role="alert">
+                                        <small>
+                                            <i class="fas fa-exclamation-triangle me-1"></i>
+                                            Manual review recommended
+                                        </small>
+                                    </div>
+                                }
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Findings -->
+            @if (Model.Report.Findings.Any())
+            {
+                <div class="col-md-6 mb-4">
+                    <div class="card shadow">
+                        <div class="card-header bg-info text-white">
+                            <h5 class="mb-0">
+                                <i class="fas fa-search me-2"></i>
+                                Detailed Findings
+                            </h5>
+                        </div>
+                        <div class="card-body">
+                            <div class="table-responsive">
+                                <table class="table table-sm">
+                                    <thead>
+                                        <tr>
+                                            <th>Vessel</th>
+                                            <th>Location</th>
+                                            <th>Stenosis</th>
+                                            <th>Severity</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        @foreach (var finding in Model.Report.Findings.OrderByDescending(f => f.StenosisPercentage))
+                                        {
+                                            <tr>
+                                                <td>@finding.VesselName</td>
+                                                <td>@finding.Location</td>
+                                                <td>@finding.StenosisPercentage.ToString("F1")%</td>
+                                                <td>
+                                                    <span class="badge @GetSeverityBadgeClass(finding.Severity)">
+                                                        @finding.Severity
+                                                    </span>
+                                                </td>
+                                            </tr>
+                                        }
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            }
+
+            <!-- Flow Metrics -->
+            @if (Model.Report.FlowMetrics.VesselFlowData.Any())
+            {
+                <div class="col-md-6 mb-4">
+                    <div class="card shadow">
+                        <div class="card-header bg-warning text-dark">
+                            <h5 class="mb-0">
+                                <i class="fas fa-tint me-2"></i>
+                                Flow Analysis
+                            </h5>
+                        </div>
+                        <div class="card-body">
+                            <div class="table-responsive">
+                                <table class="table table-sm">
+                                    <thead>
+                                        <tr>
+                                            <th>Vessel</th>
+                                            <th>Time to Peak</th>
+                                            <th>Pattern</th>
+                                            <th>Status</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        @foreach (var kvp in Model.Report.FlowMetrics.VesselFlowData)
+                                        {
+                                            var flowData = kvp.Value;
+                                            <tr>
+                                                <td>@flowData.VesselName</td>
+                                                <td>@flowData.TimeToPeak.ToString("F1")s</td>
+                                                <td>@flowData.FlowPattern</td>
+                                                <td>
+                                                    @if (flowData.IsDelayed)
+                                                    {
+                                                        <span class="badge bg-warning">Delayed</span>
+                                                    }
+                                                    else
+                                                    {
+                                                        <span class="badge bg-success">Normal</span>
+                                                    }
+                                                </td>
+                                            </tr>
+                                        }
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            }
+
+            <!-- Recommendations -->
+            @if (Model.Report.Recommendations.Any())
+            {
+                <div class="col-12 mb-4">
+                    <div class="card shadow">
+                        <div class="card-header bg-secondary text-white">
+                            <h5 class="mb-0">
+                                <i class="fas fa-stethoscope me-2"></i>
+                                Clinical Recommendations
+                            </h5>
+                        </div>
+                        <div class="card-body">
+                            @foreach (var recommendation in Model.Report.Recommendations.OrderBy(r => r.Priority))
+                            {
+                                <div class="alert @GetRecommendationAlertClass(recommendation.Urgency)" role="alert">
+                                    <div class="d-flex justify-content-between align-items-start">
+                                        <div>
+                                            <h6 class="alert-heading">@recommendation.Title</h6>
+                                            <p class="mb-1">@recommendation.Description</p>
+                                            @if (!string.IsNullOrEmpty(recommendation.Rationale))
+                                            {
+                                                <small class="text-muted">
+                                                    <strong>Rationale:</strong> @recommendation.Rationale
+                                                </small>
+                                            }
+                                        </div>
+                                        <span class="badge @GetUrgencyBadgeClass(recommendation.Urgency)">
+                                            @recommendation.Urgency
+                                        </span>
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                    </div>
+                </div>
+            }
+
+            <!-- Images -->
+            @if (Model.ProcessedImages.Any() || Model.SegmentationImages.Any())
+            {
+                <div class="col-12 mb-4">
+                    <div class="card shadow">
+                        <div class="card-header bg-dark text-white">
+                            <h5 class="mb-0">
+                                <i class="fas fa-images me-2"></i>
+                                Processed Images
+                            </h5>
+                        </div>
+                        <div class="card-body">
+                            <div class="row">
+                                @foreach (var image in Model.SegmentationImages.Take(6))
+                                {
+                                    <div class="col-md-4 mb-3">
+                                        <div class="card">
+                                            <img src="@image" class="card-img-top" alt="Segmentation" 
+                                                 style="height: 200px; object-fit: cover;" />
+                                            <div class="card-body p-2">
+                                                <small class="text-muted">AI Analysis Overlay</small>
+                                            </div>
+                                        </div>
+                                    </div>
+                                }
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    }
+
+    <!-- Export Options -->
+    @if (Model.Status == DeepAngio.Models.StudyStatus.Completed)
+    {
+        <div class="row mb-4">
+            <div class="col-12">
+                <div class="card shadow">
+                    <div class="card-header bg-info text-white">
+                        <h5 class="mb-0">
+                            <i class="fas fa-download me-2"></i>
+                            Export Options
+                        </h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="row">
+                            <div class="col-md-4 mb-3">
+                                <div class="d-grid">
+                                    <a href="@Url.Action("ExportImages", new { id = Model.Id, format = "png" })"
+                                       class="btn btn-outline-success">
+                                        <i class="fas fa-images me-2"></i>
+                                        Download Images (PNG)
+                                    </a>
+                                </div>
+                                <small class="text-muted">Individual image files in ZIP format</small>
+                            </div>
+                            <div class="col-md-4 mb-3">
+                                <div class="d-grid">
+                                    <a href="@Url.Action("ExportImages", new { id = Model.Id, format = "jpg" })"
+                                       class="btn btn-outline-warning">
+                                        <i class="fas fa-file-image me-2"></i>
+                                        Download Images (JPG)
+                                    </a>
+                                </div>
+                                <small class="text-muted">Compressed image files in ZIP format</small>
+                            </div>
+                            <div class="col-md-4 mb-3">
+                                <div class="d-grid">
+                                    <a href="@Url.Action("ExportPackage", new { id = Model.Id })"
+                                       class="btn btn-primary">
+                                        <i class="fas fa-archive me-2"></i>
+                                        Complete Package
+                                    </a>
+                                </div>
+                                <small class="text-muted">Images + DICOM + Report + Study Info</small>
+                            </div>
+                        </div>
+
+                        @if (!string.IsNullOrEmpty(Model.Report?.PdfPath))
+                        {
+                            <div class="row mt-3">
+                                <div class="col-md-6 mb-3">
+                                    <div class="d-grid">
+                                        <a href="@Model.Report.PdfPath" target="_blank"
+                                           class="btn btn-outline-danger">
+                                            <i class="fas fa-file-pdf me-2"></i>
+                                            View PDF Report
+                                        </a>
+                                    </div>
+                                    <small class="text-muted">Open report in new tab</small>
+                                </div>
+                                <div class="col-md-6 mb-3">
+                                    <div class="d-grid">
+                                        <a href="@Model.Report.PdfPath" download
+                                           class="btn btn-danger">
+                                            <i class="fas fa-download me-2"></i>
+                                            Download PDF Report
+                                        </a>
+                                    </div>
+                                    <small class="text-muted">Save report to your device</small>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+
+    <!-- Action Buttons -->
+    <div class="row">
+        <div class="col-12">
+            <div class="d-flex justify-content-between">
+                <a href="@Url.Action("Upload")" class="btn btn-outline-primary">
+                    <i class="fas fa-plus me-1"></i>
+                    New Study
+                </a>
+                <a href="@Url.Action("List")" class="btn btn-outline-secondary">
+                    <i class="fas fa-list me-1"></i>
+                    All Studies
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        // Auto-refresh if processing
+        @if (Model.IsProcessing)
+        {
+            <text>
+            setTimeout(function() {
+                location.reload();
+            }, 5000); // Refresh every 5 seconds
+            </text>
+        }
+    </script>
+}
+
+@functions {
+    private string GetStatusBadgeClass(DeepAngio.Models.StudyStatus status)
+    {
+        return status switch
+        {
+            DeepAngio.Models.StudyStatus.Uploaded => "bg-info",
+            DeepAngio.Models.StudyStatus.Processing => "bg-warning",
+            DeepAngio.Models.StudyStatus.Completed => "bg-success",
+            DeepAngio.Models.StudyStatus.Failed => "bg-danger",
+            _ => "bg-secondary"
+        };
+    }
+
+    private string GetSeverityBadgeClass(DeepAngio.Models.SeverityLevel severity)
+    {
+        return severity switch
+        {
+            DeepAngio.Models.SeverityLevel.Normal => "bg-success",
+            DeepAngio.Models.SeverityLevel.Mild => "bg-info",
+            DeepAngio.Models.SeverityLevel.Moderate => "bg-warning",
+            DeepAngio.Models.SeverityLevel.Severe => "bg-danger",
+            DeepAngio.Models.SeverityLevel.Critical => "bg-dark",
+            _ => "bg-secondary"
+        };
+    }
+
+    private string GetUrgencyBadgeClass(DeepAngio.Models.UrgencyLevel urgency)
+    {
+        return urgency switch
+        {
+            DeepAngio.Models.UrgencyLevel.Emergency => "bg-danger",
+            DeepAngio.Models.UrgencyLevel.Urgent => "bg-warning",
+            DeepAngio.Models.UrgencyLevel.SemiUrgent => "bg-info",
+            DeepAngio.Models.UrgencyLevel.Routine => "bg-success",
+            _ => "bg-secondary"
+        };
+    }
+
+    private string GetRecommendationAlertClass(DeepAngio.Models.UrgencyLevel urgency)
+    {
+        return urgency switch
+        {
+            DeepAngio.Models.UrgencyLevel.Emergency => "alert-danger",
+            DeepAngio.Models.UrgencyLevel.Urgent => "alert-warning",
+            DeepAngio.Models.UrgencyLevel.SemiUrgent => "alert-info",
+            DeepAngio.Models.UrgencyLevel.Routine => "alert-light",
+            _ => "alert-secondary"
+        };
+    }
+}

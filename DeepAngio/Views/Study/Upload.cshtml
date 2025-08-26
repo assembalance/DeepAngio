@@ -1,0 +1,275 @@
+@model DeepAngio.Models.ViewModels.UploadViewModel
+
+@{
+    ViewData["Title"] = "Upload DICOM Study";
+}
+
+<div class="container mt-4">
+    <div class="row justify-content-center">
+        <div class="col-md-8">
+            <div class="card shadow">
+                <div class="card-header bg-primary text-white">
+                    <h3 class="mb-0">
+                        <i class="fas fa-upload me-2"></i>
+                        Upload Coronary Angiography Study
+                    </h3>
+                </div>
+                <div class="card-body">
+                    <form asp-action="Upload" method="post" enctype="multipart/form-data" id="uploadForm">
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label asp-for="PatientId" class="form-label">Patient ID</label>
+                                    <input asp-for="PatientId" class="form-control" placeholder="Enter patient ID" />
+                                    <span asp-validation-for="PatientId" class="text-danger"></span>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label asp-for="PatientName" class="form-label">Patient Name</label>
+                                    <input asp-for="PatientName" class="form-control" placeholder="Enter patient name" />
+                                    <span asp-validation-for="PatientName" class="text-danger"></span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label asp-for="StudyDate" class="form-label">Study Date</label>
+                                    <input asp-for="StudyDate" type="date" class="form-control" />
+                                    <span asp-validation-for="StudyDate" class="text-danger"></span>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label asp-for="StudyDescription" class="form-label">Study Description</label>
+                                    <input asp-for="StudyDescription" class="form-control" placeholder="e.g., Coronary angiography" />
+                                    <span asp-validation-for="StudyDescription" class="text-danger"></span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="mb-4">
+                            <label asp-for="DicomFiles" class="form-label">
+                                <i class="fas fa-file-medical me-2"></i>
+                                Medical Files
+                            </label>
+                            <div class="input-group">
+                                <input asp-for="DicomFiles" type="file" class="form-control" multiple
+                                       accept=".dcm,.dicom,.mp4,.avi,.mov,.mkv,.wmv,.flv,.webm,.jpg,.jpeg,.png,.bmp,.tiff,.gif"
+                                       id="medicalFiles" />
+                                <label class="input-group-text" for="medicalFiles">
+                                    <i class="fas fa-upload"></i>
+                                </label>
+                            </div>
+                            <div class="form-text">
+                                <strong>Supported formats:</strong><br>
+                                <i class="fas fa-file-medical text-primary"></i> <strong>DICOM:</strong> .dcm, .dicom<br>
+                                <i class="fas fa-video text-success"></i> <strong>Videos:</strong> .mp4, .avi, .mov, .mkv, .wmv, .flv, .webm<br>
+                                <i class="fas fa-image text-info"></i> <strong>Images:</strong> .jpg, .jpeg, .png, .bmp, .tiff, .gif<br>
+                                <small class="text-muted">Maximum file size: 100MB per file</small>
+                            </div>
+                            <span asp-validation-for="DicomFiles" class="text-danger"></span>
+                            
+                            <!-- File preview area -->
+                            <div id="filePreview" class="mt-3" style="display: none;">
+                                <h6>Selected Files:</h6>
+                                <div id="fileList" class="list-group"></div>
+                            </div>
+                        </div>
+
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="form-check mb-3">
+                                    <input asp-for="RemovePatientInfo" class="form-check-input" type="checkbox" checked />
+                                    <label asp-for="RemovePatientInfo" class="form-check-label">
+                                        Remove patient identifying information
+                                    </label>
+                                    <div class="form-text">
+                                        Recommended for privacy protection
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="form-check mb-3">
+                                    <input asp-for="GenerateReport" class="form-check-input" type="checkbox" checked />
+                                    <label asp-for="GenerateReport" class="form-check-label">
+                                        Generate PDF report
+                                    </label>
+                                    <div class="form-text">
+                                        Create a comprehensive analysis report
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="d-grid gap-2 d-md-flex justify-content-md-end">
+                            <button type="button" class="btn btn-secondary me-md-2" onclick="resetForm()">
+                                <i class="fas fa-undo me-1"></i>
+                                Reset
+                            </button>
+                            <button type="submit" class="btn btn-primary" id="submitBtn">
+                                <i class="fas fa-cloud-upload-alt me-1"></i>
+                                Upload & Analyze
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Progress indicator -->
+            <div id="uploadProgress" class="card mt-3" style="display: none;">
+                <div class="card-body">
+                    <h6 class="card-title">
+                        <i class="fas fa-spinner fa-spin me-2"></i>
+                        Processing Study...
+                    </h6>
+                    <div class="progress">
+                        <div class="progress-bar progress-bar-striped progress-bar-animated" 
+                             role="progressbar" style="width: 100%"></div>
+                    </div>
+                    <small class="text-muted">
+                        Please wait while we process your DICOM files and perform AI analysis.
+                    </small>
+                </div>
+            </div>
+
+            <!-- Information panel -->
+            <div class="card mt-4">
+                <div class="card-header bg-info text-white">
+                    <h5 class="mb-0">
+                        <i class="fas fa-info-circle me-2"></i>
+                        How it works
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-3 text-center mb-3">
+                            <div class="text-primary mb-2">
+                                <i class="fas fa-upload fa-2x"></i>
+                            </div>
+                            <h6>1. Upload</h6>
+                            <small class="text-muted">Upload your DICOM files</small>
+                        </div>
+                        <div class="col-md-3 text-center mb-3">
+                            <div class="text-primary mb-2">
+                                <i class="fas fa-cogs fa-2x"></i>
+                            </div>
+                            <h6>2. Process</h6>
+                            <small class="text-muted">AI analyzes the images</small>
+                        </div>
+                        <div class="col-md-3 text-center mb-3">
+                            <div class="text-primary mb-2">
+                                <i class="fas fa-chart-line fa-2x"></i>
+                            </div>
+                            <h6>3. Analyze</h6>
+                            <small class="text-muted">Generate findings & metrics</small>
+                        </div>
+                        <div class="col-md-3 text-center mb-3">
+                            <div class="text-primary mb-2">
+                                <i class="fas fa-file-pdf fa-2x"></i>
+                            </div>
+                            <h6>4. Report</h6>
+                            <small class="text-muted">Download comprehensive report</small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        document.getElementById('medicalFiles').addEventListener('change', function(e) {
+            const files = e.target.files;
+            const filePreview = document.getElementById('filePreview');
+            const fileList = document.getElementById('fileList');
+
+            if (files.length > 0) {
+                fileList.innerHTML = '';
+
+                let dicomCount = 0, videoCount = 0, imageCount = 0;
+
+                for (let i = 0; i < files.length; i++) {
+                    const file = files[i];
+                    const fileSize = (file.size / 1024 / 1024).toFixed(2);
+                    const extension = file.name.toLowerCase().split('.').pop();
+
+                    // Detect file type
+                    let fileType = 'Unknown';
+                    let iconClass = 'fas fa-file text-secondary';
+                    let badgeClass = 'bg-secondary';
+
+                    if (['dcm', 'dicom'].includes(extension)) {
+                        fileType = 'DICOM';
+                        iconClass = 'fas fa-file-medical text-primary';
+                        badgeClass = 'bg-primary';
+                        dicomCount++;
+                    } else if (['mp4', 'avi', 'mov', 'mkv', 'wmv', 'flv', 'webm'].includes(extension)) {
+                        fileType = 'Video';
+                        iconClass = 'fas fa-video text-success';
+                        badgeClass = 'bg-success';
+                        videoCount++;
+                    } else if (['jpg', 'jpeg', 'png', 'bmp', 'tiff', 'gif'].includes(extension)) {
+                        fileType = 'Image';
+                        iconClass = 'fas fa-image text-info';
+                        badgeClass = 'bg-info';
+                        imageCount++;
+                    }
+
+                    const listItem = document.createElement('div');
+                    listItem.className = 'list-group-item d-flex justify-content-between align-items-center';
+                    listItem.innerHTML = `
+                        <div>
+                            <i class="${iconClass} me-2"></i>
+                            <strong>${file.name}</strong>
+                            <br>
+                            <small class="text-muted">${fileSize} MB</small>
+                        </div>
+                        <span class="badge ${badgeClass} rounded-pill">${fileType}</span>
+                    `;
+                    fileList.appendChild(listItem);
+                }
+
+                // Add summary
+                const summary = document.createElement('div');
+                summary.className = 'alert alert-info mt-2';
+                summary.innerHTML = `
+                    <strong><i class="fas fa-info-circle me-1"></i>File Summary:</strong>
+                    ${dicomCount > 0 ? `<span class="badge bg-primary me-1">${dicomCount} DICOM</span>` : ''}
+                    ${videoCount > 0 ? `<span class="badge bg-success me-1">${videoCount} Video</span>` : ''}
+                    ${imageCount > 0 ? `<span class="badge bg-info me-1">${imageCount} Image</span>` : ''}
+                `;
+                fileList.appendChild(summary);
+
+                filePreview.style.display = 'block';
+            } else {
+                filePreview.style.display = 'none';
+            }
+        });
+
+        document.getElementById('uploadForm').addEventListener('submit', function(e) {
+            const files = document.getElementById('medicalFiles').files;
+            if (files.length === 0) {
+                e.preventDefault();
+                alert('Please select at least one medical file (DICOM, Video, or Image).');
+                return;
+            }
+
+            // Show progress indicator
+            document.getElementById('uploadProgress').style.display = 'block';
+            document.getElementById('submitBtn').disabled = true;
+            document.getElementById('submitBtn').innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i> Uploading...';
+        });
+
+        function resetForm() {
+            document.getElementById('uploadForm').reset();
+            document.getElementById('filePreview').style.display = 'none';
+            document.getElementById('uploadProgress').style.display = 'none';
+            document.getElementById('submitBtn').disabled = false;
+            document.getElementById('submitBtn').innerHTML = '<i class="fas fa-cloud-upload-alt me-1"></i> Upload & Analyze';
+        }
+    </script>
+}
